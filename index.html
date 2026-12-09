@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="nuevo_favicon.png">
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;600;700&family=Inter:wght@300;400;500;600&family=Space+Grotesk:wght@700;800&display=swap" rel="stylesheet">
 <style>
 :root {
   --teal:#2DD4BF;--teal-dark:#0F9583;--teal-glow:rgba(45,212,191,0.13);
@@ -925,21 +925,34 @@ loadProducts().then(() => loadCartFromStorage());
       border-top: 1px solid var(--border2);
       margin-top: 3rem;
       font-family: 'Inter', sans-serif;
+      line-height: 1.6;
     }
-    .site-footer a {
-      color: var(--teal);
-      font-weight: 500;
-      letter-spacing: 0.5px;
+    .lucatoons-credit {
+      display: inline-block;
       text-decoration: none;
-      transition: opacity 0.2s;
+      font-family: 'Space Grotesk', Arial, sans-serif;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      background: linear-gradient(90deg, #fcd34d 0%, #facc15 22%, #2dd4bf 52%, #38bdf8 76%, #2563eb 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      color: #2dd4bf;
+      transition: opacity 0.2s ease, filter 0.2s ease;
     }
-    .site-footer a:hover {
-      opacity: 0.8;
-      text-decoration: underline;
+    .lucatoons-credit:hover {
+      opacity: 0.9;
+      filter: brightness(1.15);
+    }
+    @media (max-width: 600px) {
+      .site-footer {
+        padding: 1.5rem 1rem 5.5rem;
+        font-size: 0.76rem;
+      }
     }
   </style>
   <footer class="site-footer">
-    &copy; 2026 DTZ Servicio Técnico. Sitio desarrollado por <a href="https://www.lucatoons.com.ar/" target="_blank" rel="noopener noreferrer">Lucatoons</a> bajo licencia MIT.
+    &copy; 2026 DTZ Servicio Técnico. Sitio desarrollado por <a href="https://www.lucatoons.com.ar/" target="_blank" rel="noopener noreferrer" class="lucatoons-credit">LUCATOONS</a> bajo licencia MIT.
   </footer>
   
   <!-- PWA Service Worker Registration -->
