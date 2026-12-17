@@ -1026,14 +1026,18 @@ function renderProdPagination() {
   pag.innerHTML=html;
 }
 
-  // ── COMPRESSION ───────────────────────────────────────────
+  // ── COMPRESSION (Safari / iOS compatible) ────────────────
   async function compressImage(file, maxSize = 800) {
-    return new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const img = new Image();
-        img.onload = () => {
+    return new Promise((resolve, reject) => {
+      const objectUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        try {
           let w = img.width, h = img.height;
+          if (!w || !h) {
+            URL.revokeObjectURL(objectUrl);
+            return resolve(file);
+          }
           if (w > maxSize || h > maxSize) {
             if (w > h) { h = Math.round((h * maxSize) / w); w = maxSize; }
             else { w = Math.round((w * maxSize) / h); h = maxSize; }
@@ -1042,27 +1046,59 @@ function renderProdPagination() {
           canvas.width = w; canvas.height = h;
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, w, h);
-          canvas.toBlob((blob) => {
-            resolve(new File([blob], "foto.jpg", { type: 'image/jpeg' }));
-          }, 'image/jpeg', 0.8);
-        };
-        img.src = e.target.result;
+          URL.revokeObjectURL(objectUrl);
+
+          const finishWithBlob = (blob) => {
+            if (!blob) return resolve(file);
+            try {
+              resolve(new File([blob], "foto.jpg", { type: 'image/jpeg' }));
+            } catch (_) {
+              blob.name = "foto.jpg";
+              resolve(blob);
+            }
+          };
+
+          if (canvas.toBlob) {
+            canvas.toBlob((blob) => {
+              if (blob) return finishWithBlob(blob);
+              resolve(file);
+            }, 'image/jpeg', 0.8);
+          } else {
+            resolve(file);
+          }
+        } catch (err) {
+          URL.revokeObjectURL(objectUrl);
+          resolve(file);
+        }
       };
-      reader.readAsDataURL(file);
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        // Si Safari no puede decodificar el formato (ej. HEIC desde Archivos) pero pesa < 15 MB, intentar subir directo; si no, avisar
+        if (file && file.size > 0 && file.size <= 15 * 1024 * 1024) {
+          resolve(file);
+        } else {
+          reject(new Error('No se pudo leer la imagen en este navegador. Probá con JPG/PNG.'));
+        }
+      };
+      img.src = objectUrl;
     });
   }
 
   async function uploadToImgBB(file, customName) {
     if (!DTZ_CONFIG.imgbbApiKey) throw new Error("Falta imgbbApiKey en config.js");
     const formData = new FormData();
-    formData.append('image', file);
+    formData.append('image', file, file.name || 'foto.jpg');
     if (customName) formData.append('name', customName);
     const resp = await fetch(`https://api.imgbb.com/1/upload?key=${DTZ_CONFIG.imgbbApiKey}`, {
       method: 'POST',
       body: formData
     });
-    const data = await resp.json();
-    if (!data.success) throw new Error(data.error?.message || "Error al subir a ImgBB");
+    const rawText = await resp.text();
+    let data;
+    try { data = JSON.parse(rawText); } catch (_) {
+      throw new Error(`Respuesta inválida de ImgBB (HTTP ${resp.status})`);
+    }
+    if (!resp.ok || !data.success) throw new Error(data.error?.message || `Error al subir a ImgBB (HTTP ${resp.status})`);
     return data.data.url;
   }
 
@@ -1083,13 +1119,20 @@ function renderProdPagination() {
   }
   async function handleImgFile(file) {
     if(!file) return;
-    pendingImgFile = await compressImage(file, 800); // Comprimir automáticamente a 800px max
-    const reader=new FileReader();
-    reader.onload=e=>{
-      document.getElementById('imgPreview').innerHTML=`<img src="${e.target.result}" alt="preview">`;
-      document.getElementById('btnSaveImg').style.display='block';
-    };
-    reader.readAsDataURL(pendingImgFile);
+    const preview = document.getElementById('imgPreview');
+    const saveBtn = document.getElementById('btnSaveImg');
+    saveBtn.style.display = 'none';
+    preview.innerHTML = `<div class="no-img" style="font-size:.85rem">Procesando imagen...</div>`;
+    try {
+      pendingImgFile = await compressImage(file, 800); // Comprimir automáticamente a 800px max
+      const previewUrl = URL.createObjectURL(pendingImgFile);
+      preview.innerHTML = `<img src="${previewUrl}" alt="preview" onload="URL.revokeObjectURL(this.src)" onerror="this.outerHTML='<div class=no-img style=font-size:.85rem>Imagen lista para subir</div>'">`;
+      saveBtn.style.display = 'block';
+    } catch (err) {
+      pendingImgFile = null;
+      preview.innerHTML = `<div class="no-img">🖼</div>`;
+      toast(err.message || 'No se pudo procesar la imagen', 'err');
+    }
   }
 async function saveImage() {
   if(!pendingImgFile||!currentEditId) return;
